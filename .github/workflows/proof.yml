@@ -1,0 +1,42 @@
+name: Proof - scheduler survives terminate
+on:
+  push:
+    branches: [proof/terminate-fix]
+jobs:
+  unit:
+    runs-on: macos-26
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [fixed, original]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 3
+      - name: Use the original presenter (revert check)
+        if: matrix.code == 'original'
+        run: git checkout 656ddf6182 -- packages/react-native/React/Fabric/RCTSurfacePresenter.mm && git diff --stat HEAD
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: corepack enable && yarn install
+      - run: node ./scripts/releases/use-hermes-prebuilt.js && yarn install
+      - name: Pod install (React Native from source)
+        working-directory: packages/rn-tester
+        run: |
+          bundle install
+          RCT_USE_PREBUILT_RNCORE=0 RCT_USE_RN_DEP=1 bundle exec pod install
+      - name: Run the presenter lifetime tests
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9]+[^(]*' | sed 's/ *$//')
+          echo "device=$DEVICE"
+          xcodebuild test \
+            -workspace packages/rn-tester/RNTesterPods.xcworkspace \
+            -scheme RNTester \
+            -sdk iphonesimulator \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
+            -only-testing:RNTesterUnitTests/RCTSurfacePresenterTerminationTests \
+            -only-testing:RNTesterUnitTests/RCTInstanceInvalidationTests \
+            | tee /tmp/xcodebuild.log | grep -E "Test Case|error:|\*\* TEST" 
