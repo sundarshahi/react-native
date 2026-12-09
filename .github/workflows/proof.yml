@@ -32,11 +32,13 @@ jobs:
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9]+[^(]*' | sed 's/ *$//')
           echo "device=$DEVICE"
+          ls -d /Applications/Xcode*.app
           xcodebuild test \
             -workspace packages/rn-tester/RNTesterPods.xcworkspace \
             -scheme RNTester \
             -sdk iphonesimulator \
             -destination "platform=iOS Simulator,name=$DEVICE" \
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 \
             -only-testing:RNTesterUnitTests/RCTSurfacePresenterTerminationTests \
             -only-testing:RNTesterUnitTests/RCTInstanceInvalidationTests \
             > /tmp/xcodebuild.log 2>&1 || { grep -E -B2 -A12 "Undefined symbols|duplicate symbol|ld: " /tmp/xcodebuild.log | head -150; grep -E "Test Case|error:|\*\* TEST" /tmp/xcodebuild.log; exit 1; }
