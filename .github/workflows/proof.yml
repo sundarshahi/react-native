@@ -39,4 +39,5 @@ jobs:
             -destination "platform=iOS Simulator,name=$DEVICE" \
             -only-testing:RNTesterUnitTests/RCTSurfacePresenterTerminationTests \
             -only-testing:RNTesterUnitTests/RCTInstanceInvalidationTests \
-            | tee /tmp/xcodebuild.log | grep -E "Test Case|error:|\*\* TEST" 
+            > /tmp/xcodebuild.log 2>&1 || { grep -E -B2 -A12 "Undefined symbols|duplicate symbol|ld: " /tmp/xcodebuild.log | head -150; grep -E "Test Case|error:|\*\* TEST" /tmp/xcodebuild.log; exit 1; }
+          grep -E "Test Case|\*\* TEST" /tmp/xcodebuild.log
